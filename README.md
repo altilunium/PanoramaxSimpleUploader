@@ -1,6 +1,8 @@
 # PanoramaxSimpleUploader
 A web client for uploading geotagged street-level imagery with OpenStreetMap and Wikidata semantic tags to any Panoramax instance.
 
+https://altilunium.github.io/PanoramaxSimpleUploader/
+
 <img width="507" height="334" alt="image" src="https://github.com/user-attachments/assets/a6ec87ad-436e-47dd-bb7b-7d84c9375930" />
 
 <img width="727" height="483" alt="image" src="https://github.com/user-attachments/assets/33ddc4ef-12b1-41ab-928d-b3da1955c0cd" />
