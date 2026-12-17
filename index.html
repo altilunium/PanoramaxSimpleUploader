@@ -169,6 +169,13 @@
 
     input.mono { font-family: var(--mono); font-size: 12px; }
 
+    input[type="range"] {
+      padding: 0;
+      height: 28px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
     .row {
       display: flex;
       gap: 6px;
@@ -298,10 +305,15 @@
     /* Map */
     #map {
       width: 100%;
-      height: 170px;
+      height: 190px;
       border-radius: 5px;
       border: 1px solid var(--border);
       z-index: 1;
+    }
+
+    .fov-marker-wrap {
+      background: transparent;
+      border: none;
     }
 
     /* Semantic Pills & Autocomplete */
@@ -325,6 +337,12 @@
       font-size: 11px;
     }
 
+    .pill .pill-sub {
+      color: var(--muted);
+      font-family: var(--font);
+      font-size: 10.5px;
+    }
+
     .pill button {
       background: none;
       border: none;
@@ -338,7 +356,7 @@
       background: var(--surface-2);
       border: 1px solid var(--border);
       border-radius: 5px;
-      max-height: 125px;
+      max-height: 145px;
       overflow-y: auto;
       display: none;
     }
@@ -411,7 +429,7 @@
     <!-- Top Bar -->
     <header>
       <div class="brand">
-        <div class="logo">B</div>
+        <div class="logo">P</div>
         <div>
           <h1>PanoramaxSimpleUploader</h1>
           <span>Panoramax Capture &amp; Semantic Uploader</span>
@@ -468,10 +486,10 @@
       <div id="authStatus" class="hint"></div>
     </section>
 
-    <!-- STEP 2: PHOTO & COORDINATES -->
+    <!-- STEP 2: PHOTO, COORDINATES & DIRECTION -->
     <section class="card">
       <div class="card-head">
-        <div class="card-title">2. Photo &amp; Coordinates</div>
+        <div class="card-title">2. Photo, Coordinates &amp; Direction</div>
         <button id="gpsBtn" class="sm">📍 Use My GPS</button>
       </div>
 
@@ -484,7 +502,7 @@
 
       <div id="dropzone" class="dropzone">
         <div style="font-weight:600;">Drop a JPEG street-level photo here or tap buttons above</div>
-        <div class="hint">Auto-extracts EXIF GPS coordinates &amp; capture timestamp</div>
+        <div class="hint">Auto-extracts EXIF GPS coordinates, heading direction &amp; capture timestamp</div>
       </div>
 
       <div id="previewBox" class="preview-box">
@@ -497,16 +515,22 @@
       </div>
 
       <div id="map"></div>
-      <div class="hint">Tip: Click anywhere on the map or drag the pin to set exact camera location.</div>
+      <div class="hint">Tip: Drag the pin or click the map to move camera location; adjust direction cone below.</div>
 
-      <div class="row">
-        <div>
-          <label for="latInput">Latitude (override)</label>
-          <input id="latInput" class="mono" type="number" step="any" placeholder="-6.2981" />
+      <div>
+        <label for="latLonInput">Coordinates (lat, lon override)</label>
+        <input id="latLonInput" class="mono" type="text" placeholder="-6.323959, 106.985858" />
+      </div>
+
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
+          <label for="headingRange" style="margin:0;">Camera Heading / Direction (0°–359°)</label>
+          <span id="headingCardinal" class="hint" style="color:#38bdf8; font-weight:600;">0° (N)</span>
         </div>
-        <div>
-          <label for="lonInput">Longitude (override)</label>
-          <input id="lonInput" class="mono" type="number" step="any" placeholder="106.9854" />
+        <div class="row">
+          <input id="headingRange" type="range" min="0" max="359" step="1" value="0" />
+          <input id="headingInput" class="mono shrink" style="width:74px;" type="number" min="0" max="359" step="1" value="0" />
+          <button id="headingAutoBtn" class="shrink sm" title="Cycle 90° clockwise">🧭 N</button>
         </div>
       </div>
 
@@ -523,11 +547,10 @@
         <button id="clearTagsBtn" class="sm">Clear</button>
       </div>
 
-      <!-- OpenStreetMap Object Tagging -->
       <div>
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
           <label style="margin:0;">OpenStreetMap Object (<code style="color:#38bdf8;">osm</code>)</label>
-          <button id="overpassBtn" class="sm">🔍 Nearby OSM (30m)</button>
+          <button id="nearbyOsmBtn" class="sm">⚡ Nearby OSM (30m)</button>
         </div>
         <div class="row">
           <select id="osmType" style="max-width:95px;">
@@ -541,7 +564,6 @@
         <div id="osmSuggestions" class="suggestions" style="margin-top:4px;"></div>
       </div>
 
-      <!-- Wikidata Item Tagging -->
       <div>
         <label>Wikidata Item (<code style="color:#38bdf8;">wd|P*</code>)</label>
         <div class="row" style="margin-bottom:4px;">
@@ -559,9 +581,9 @@
           <input id="wdQid" class="mono" type="text" placeholder="e.g. Q125191" />
           <button id="addWdBtn" class="shrink sm primary">+ Wikidata</button>
         </div>
+        <div id="wdPreviewHint" class="hint" style="margin-top:3px;"></div>
       </div>
 
-      <!-- Custom Key=Value Tag -->
       <div>
         <label>Custom Semantic Tag (<code style="color:#38bdf8;">key=value</code>)</label>
         <div class="row">
@@ -592,7 +614,7 @@
 
       <div>
         <label for="uploadTitle">Upload Set / Sequence Title</label>
-        <input id="uploadTitle" type="text"  />
+        <input id="uploadTitle" type="text" />
       </div>
 
       <label class="checkbox-row">
@@ -650,9 +672,11 @@
         token: "",
         connectedUser: null,
         file: null,
-        semantics: [], // Array of { key, value }
-        lat: -6.2981,
-        lon: 106.9854
+        semantics: [],
+        wdCache: {},
+        lat: -6.323959,
+        lon: 106.985858,
+        heading: 0
       };
 
       // =========================================================================
@@ -665,6 +689,30 @@
       const bearerTokenInput = $("bearerToken");
       const connBadge = $("connBadge");
       const authStatus = $("authStatus");
+
+      // =========================================================================
+      // HELPER: SAFE STRING EXTRACTION FOR INSTANCE METADATA
+      // =========================================================================
+      function extractText(val, fallback = "—") {
+        if (val === null || val === undefined) return fallback;
+        if (typeof val === "string" || typeof val === "number" || typeof val === "boolean") {
+          const s = String(val).trim();
+          return s || fallback;
+        }
+        if (Array.isArray(val)) {
+          const parts = val.map((v) => extractText(v, "")).filter(Boolean);
+          return parts.length ? parts.join(", ") : fallback;
+        }
+        if (typeof val === "object") {
+          const preferred =
+            val.en || val.label || val.name || val.title || val.id ||
+            val.description || val.text || val.value || val.url;
+          if (preferred !== undefined) return extractText(preferred, fallback);
+          const firstStr = Object.values(val).find((v) => typeof v === "string" && v.trim());
+          return firstStr ? firstStr.trim() : fallback;
+        }
+        return fallback;
+      }
 
       // =========================================================================
       // 1. FEDERATION & INSTANCE CONFIGURATION
@@ -682,17 +730,21 @@
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
-          // Handle both { instances: [...] } and raw array [...] responses
           const raw = Array.isArray(data) ? data : (data.instances || data.items || []);
           list = raw
             .filter((item) => item && (item.url || item.href))
-            .map((item) => ({
-              name: item.name || item.title || new URL(item.url || item.href).hostname,
-              url: normalizeUrl(item.url || item.href),
-              geographic_coverage: item.geographic_coverage || item.coverage || "See instance config",
-              contributions: item.contributions || item.policy || "Check instance",
-              license: item.license || "Open License"
-            }));
+            .map((item) => {
+              const cleanUrl = normalizeUrl(item.url || item.href);
+              let hostname = cleanUrl;
+              try { hostname = new URL(cleanUrl).hostname; } catch (_) {}
+              return {
+                name: extractText(item.name || item.title, hostname),
+                url: cleanUrl,
+                geographic_coverage: extractText(item.geographic_coverage || item.coverage, "See instance config"),
+                contributions: extractText(item.contributions || item.policy, "Check instance"),
+                license: extractText(item.license, "Open License")
+              };
+            });
           $("fedCount").textContent = `${list.length} federated instances`;
         } catch (err) {
           list = [...FALLBACK_INSTANCES];
@@ -704,7 +756,7 @@
       }
 
       function populateInstanceDropdown() {
-        const savedUrl = localStorage.getItem("baba_instance_url");
+        const savedUrl = localStorage.getItem("pmx_uploader_instance_url");
         instanceSelect.innerHTML = "";
 
         state.instances.forEach((inst) => {
@@ -745,36 +797,30 @@
         if (!state.selectedUrl) return;
         $("tokenHelpLink").href = `${state.selectedUrl}/#/account`;
 
-        // Pre-fill from federation directory metadata if available
         const known = state.instances.find((i) => i.url === state.selectedUrl);
-        $("metaName").textContent = known ? known.name : state.selectedUrl;
-        $("metaLicense").textContent = known ? known.license : "Loading…";
-        $("metaCoverage").textContent = known ? known.geographic_coverage : "Loading…";
-        $("metaPolicy").textContent = known ? known.contributions : "Loading…";
+        $("metaName").textContent = known ? extractText(known.name, state.selectedUrl) : state.selectedUrl;
+        $("metaLicense").textContent = known ? extractText(known.license, "—") : "Loading…";
+        $("metaCoverage").textContent = known ? extractText(known.geographic_coverage, "—") : "Loading…";
+        $("metaPolicy").textContent = known ? extractText(known.contributions, "—") : "Loading…";
 
-        // Fetch live /api/configuration from the chosen Panoramax instance
         try {
           const res = await fetch(`${state.selectedUrl}/api/configuration`, {
             headers: { Accept: "application/json" }
           });
           if (res.ok) {
             const cfg = await res.json();
-            if (cfg.name) $("metaName").textContent = cfg.name;
-            if (cfg.license && (cfg.license.id || cfg.license.name)) {
-              $("metaLicense").textContent = cfg.license.id || cfg.license.name;
+            if (cfg.name) $("metaName").textContent = extractText(cfg.name, $("metaName").textContent);
+            if (cfg.license) {
+              $("metaLicense").textContent = extractText(cfg.license, $("metaLicense").textContent);
             }
             if (cfg.geographic_coverage) {
-              $("metaCoverage").textContent = Array.isArray(cfg.geographic_coverage)
-                ? cfg.geographic_coverage.join(", ")
-                : String(cfg.geographic_coverage);
+              $("metaCoverage").textContent = extractText(cfg.geographic_coverage, $("metaCoverage").textContent);
             }
             if (cfg.auth && cfg.auth.enabled !== undefined) {
               $("metaPolicy").textContent = cfg.auth.enabled ? "Authenticated uploads" : "Open uploads";
             }
           }
-        } catch (_) {
-          // Keep federation metadata if /api/configuration is restricted
-        }
+        } catch (_) {}
       }
 
       async function connectAndVerify() {
@@ -808,10 +854,10 @@
           state.token = token;
           state.connectedUser = user;
 
-          localStorage.setItem("baba_instance_url", url);
-          localStorage.setItem("baba_bearer_token", token);
+          localStorage.setItem("pmx_uploader_instance_url", url);
+          localStorage.setItem("pmx_uploader_bearer_token", token);
 
-          const displayName = user.name || user.username || user.id || "Authenticated User";
+          const displayName = extractText(user.name || user.username || user.id, "Authenticated User");
           connBadge.textContent = `✓ ${displayName}`;
           connBadge.className = "badge ok";
           authStatus.textContent = `Connected to ${url} as ${displayName}.`;
@@ -831,7 +877,7 @@
         state.token = "";
         state.connectedUser = null;
         bearerTokenInput.value = "";
-        localStorage.removeItem("baba_bearer_token");
+        localStorage.removeItem("pmx_uploader_bearer_token");
         connBadge.textContent = "Disconnected";
         connBadge.className = "badge";
         authStatus.textContent = "Token cleared from browser storage.";
@@ -839,7 +885,7 @@
       }
 
       // =========================================================================
-      // 2. LEAFLET MAP & MINIMAL VANILLA EXIF GPS/DATETIME PARSER
+      // 2. LEAFLET MAP, DIRECTION CONE, GOOGLE-STYLE LAT,LON & EXIF ENGINE
       // =========================================================================
       const map = L.map("map", { zoomControl: true }).setView([state.lat, state.lon], 14);
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -847,14 +893,81 @@
         attribution: "&copy; OpenStreetMap"
       }).addTo(map);
 
-      const marker = L.marker([state.lat, state.lon], { draggable: true }).addTo(map);
+      function buildCameraIcon(deg) {
+        return L.divIcon({
+          className: "fov-marker-wrap",
+          iconSize: [54, 54],
+          iconAnchor: [27, 27],
+          html: `
+            <svg width="54" height="54" viewBox="0 0 54 54" style="transform: rotate(${deg}deg); display:block; overflow:visible;">
+              <defs>
+                <linearGradient id="fovGrad" x1="0" y1="1" x2="0" y2="0">
+                  <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.72" />
+                  <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.06" />
+                </linearGradient>
+              </defs>
+              <path d="M27,27 L10,5 A25,25 0 0,1 44,5 Z" fill="url(#fovGrad)" stroke="#38bdf8" stroke-width="1.2" />
+              <line x1="27" y1="27" x2="27" y2="4" stroke="#f8fafc" stroke-width="1.6" stroke-dasharray="2,2" />
+              <circle cx="27" cy="27" r="6.5" fill="#0284c7" stroke="#ffffff" stroke-width="2" />
+            </svg>
+          `
+        });
+      }
+
+      const marker = L.marker([state.lat, state.lon], {
+        draggable: true,
+        icon: buildCameraIcon(state.heading)
+      }).addTo(map);
+
+      function degToCardinal(deg) {
+        const dirs = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+        const idx = Math.round(((deg % 360) + 360) % 360 / 22.5) % 16;
+        return dirs[idx];
+      }
+
+      function setHeading(deg) {
+        if (!Number.isFinite(deg)) return;
+        const norm = ((Math.round(deg) % 360) + 360) % 360;
+        state.heading = norm;
+        $("headingRange").value = norm;
+        $("headingInput").value = norm;
+        $("headingCardinal").textContent = `${norm}° (${degToCardinal(norm)})`;
+        marker.setIcon(buildCameraIcon(norm));
+      }
+
+      function parseLatLonString(raw) {
+        if (!raw) return null;
+        const cleaned = raw.trim().replace(/[°]/g, "");
+        const parts = cleaned.split(",").map((s) => s.trim()).filter(Boolean);
+        if (parts.length !== 2) return null;
+
+        function parseCoordToken(tok, posHemi, negHemi) {
+          let sign = 1;
+          let numStr = tok;
+          const upper = tok.toUpperCase();
+          if (upper.includes(negHemi)) {
+            sign = -1;
+            numStr = upper.replace(negHemi, "").trim();
+          } else if (upper.includes(posHemi)) {
+            sign = 1;
+            numStr = upper.replace(posHemi, "").trim();
+          }
+          const val = parseFloat(numStr);
+          return Number.isFinite(val) ? sign * val : NaN;
+        }
+
+        const lat = parseCoordToken(parts[0], "N", "S");
+        const lon = parseCoordToken(parts[1], "E", "W");
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+        if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+        return { lat, lon };
+      }
 
       function setCoordinates(lat, lon, pan = true) {
         if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
         state.lat = Number(lat.toFixed(6));
         state.lon = Number(lon.toFixed(6));
-        $("latInput").value = state.lat;
-        $("lonInput").value = state.lon;
+        $("latLonInput").value = `${state.lat}, ${state.lon}`;
         marker.setLatLng([state.lat, state.lon]);
         if (pan) map.setView([state.lat, state.lon], Math.max(map.getZoom(), 16));
       }
@@ -865,11 +978,22 @@
         setCoordinates(pos.lat, pos.lng, false);
       });
 
-      $("latInput").addEventListener("change", () => {
-        setCoordinates(parseFloat($("latInput").value), parseFloat($("lonInput").value), true);
+      $("latLonInput").addEventListener("change", () => {
+        const parsed = parseLatLonString($("latLonInput").value);
+        if (parsed) {
+          setCoordinates(parsed.lat, parsed.lon, true);
+        } else {
+          $("latLonInput").value = `${state.lat}, ${state.lon}`;
+        }
       });
-      $("lonInput").addEventListener("change", () => {
-        setCoordinates(parseFloat($("latInput").value), parseFloat($("lonInput").value), true);
+
+      $("headingRange").addEventListener("input", (e) => setHeading(parseFloat(e.target.value)));
+      $("headingInput").addEventListener("input", (e) => {
+        const val = parseFloat(e.target.value);
+        if (Number.isFinite(val)) setHeading(val);
+      });
+      $("headingAutoBtn").addEventListener("click", () => {
+        setHeading((state.heading + 90) % 360);
       });
 
       $("gpsBtn").addEventListener("click", () => {
@@ -881,6 +1005,9 @@
         navigator.geolocation.getCurrentPosition(
           (pos) => {
             setCoordinates(pos.coords.latitude, pos.coords.longitude, true);
+            if (Number.isFinite(pos.coords.heading)) {
+              setHeading(pos.coords.heading);
+            }
             $("gpsBtn").textContent = "📍 Use My GPS";
             $("exifStatus").textContent = `GPS locked (±${Math.round(pos.coords.accuracy)}m)`;
           },
@@ -892,22 +1019,21 @@
         );
       });
 
-      // Zero-dependency EXIF parser for JPEG APP1 (GPS Lat/Lon & DateTimeOriginal)
+      // Zero-dependency EXIF reader for JPEG APP1
       function parseExifFromBuffer(buffer) {
         const view = new DataView(buffer);
         if (view.byteLength < 12 || view.getUint16(0) !== 0xffd8) return {};
         let offset = 2;
         while (offset + 4 < view.byteLength) {
-          const marker = view.getUint16(offset);
+          const markerCode = view.getUint16(offset);
           offset += 2;
-          if (marker === 0xffe1) {
+          if (markerCode === 0xffe1) {
             const len = view.getUint16(offset);
-            // Check "Exif\0\0"
-            if (view.getUint32(offset + 2) === 0x45786966 && view.getUint16(offset + 6) === 0x0000) {
+            if (offset + len <= view.byteLength && view.getUint32(offset + 2) === 0x45786966 && view.getUint16(offset + 6) === 0x0000) {
               return readTiffExif(view, offset + 8);
             }
             offset += len;
-          } else if ((marker & 0xff00) !== 0xff00) {
+          } else if ((markerCode & 0xff00) !== 0xff00) {
             break;
           } else {
             offset += view.getUint16(offset);
@@ -983,6 +1109,10 @@
             if (tag === 0x0002) latDms = getRationals(valOffset, 3);
             if (tag === 0x0003) lonRef = String.fromCharCode(view.getUint8(tiffStart + entry + 8));
             if (tag === 0x0004) lonDms = getRationals(valOffset, 3);
+            if (tag === 0x0011) {
+              const dir = getRationals(valOffset, 1)[0];
+              if (Number.isFinite(dir)) result.heading = dir;
+            }
           }
           if (latDms && lonDms) {
             let lat = latDms[0] + latDms[1] / 60 + latDms[2] / 3600;
@@ -997,11 +1127,264 @@
         }
 
         if (result.dateTime) {
-          // Convert "YYYY:MM:DD HH:MM:SS" -> "YYYY-MM-DDTHH:MM:SSZ"
           const m = result.dateTime.match(/^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
           if (m) result.isoTime = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z`;
         }
         return result;
+      }
+
+      function decimalToDmsRationals(deg) {
+        const abs = Math.abs(deg);
+        const d = Math.floor(abs);
+        const remMin = (abs - d) * 60;
+        const m = Math.floor(remMin);
+        const s = Math.round((remMin - m) * 60 * 10000);
+        return [
+          [d, 1],
+          [m, 1],
+          [s, 10000]
+        ];
+      }
+
+      // Extract raw entries from an existing IFD so we can cleanly rebuild with direction + GPS tags
+      function extractRawIfdEntries(dv, tiffStart, tiffEnd, ifdOffset, little) {
+        const entries = [];
+        if (!ifdOffset || tiffStart + ifdOffset + 2 > tiffEnd) return entries;
+        const u16 = (o) => dv.getUint16(tiffStart + o, little);
+        const u32 = (o) => dv.getUint32(tiffStart + o, little);
+        const count = u16(ifdOffset);
+        for (let i = 0; i < count; i++) {
+          const p = ifdOffset + 2 + i * 12;
+          if (tiffStart + p + 12 > tiffEnd) break;
+          const tag = u16(p);
+          const type = u16(p + 2);
+          const valCount = u32(p + 4);
+          const valOrOff = u32(p + 8);
+          const typeSizes = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 };
+          const unitSize = typeSizes[type] || 1;
+          const totalBytes = valCount * unitSize;
+          let rawData;
+          if (totalBytes <= 4) {
+            rawData = new Uint8Array(4);
+            for (let b = 0; b < 4; b++) {
+              rawData[b] = dv.getUint8(tiffStart + p + 8 + b);
+            }
+          } else {
+            if (tiffStart + valOrOff + totalBytes > tiffEnd) continue;
+            rawData = new Uint8Array(
+              dv.buffer,
+              dv.byteOffset + tiffStart + valOrOff,
+              totalBytes
+            ).slice();
+          }
+          entries.push({ tag, type, count: valCount, totalBytes, rawData });
+        }
+        return entries;
+      }
+
+      // Build a complete, valid APP1 Exif segment containing GPS coordinates + GPSImgDirection
+      function buildExifApp1Segment(headingDeg, lat, lon, existingIfd0, existingExifIfd, existingGpsIfd, little = false) {
+        const norm = ((Math.round(headingDeg) % 360) + 360) % 360;
+        const dirNum = norm * 100;
+        const dirDen = 100;
+
+        // Build GPS entries map (tag -> { type, count, payloadBytes })
+        const gpsMap = new Map();
+        if (existingGpsIfd) {
+          for (const e of existingGpsIfd) {
+            gpsMap.set(e.tag, { type: e.type, count: e.count, payload: e.rawData.slice(0, e.totalBytes) });
+          }
+        }
+
+        const latRefByte = lat < 0 ? 0x53 : 0x4e; // 'S' or 'N'
+        const lonRefByte = lon < 0 ? 0x57 : 0x45; // 'W' or 'E'
+        const latRats = decimalToDmsRationals(lat);
+        const lonRats = decimalToDmsRationals(lon);
+
+        function ratsToBytes(rats) {
+          const buf = new ArrayBuffer(rats.length * 8);
+          const v = new DataView(buf);
+          rats.forEach(([n, d], idx) => {
+            v.setUint32(idx * 8, n, little);
+            v.setUint32(idx * 8 + 4, d, little);
+          });
+          return new Uint8Array(buf);
+        }
+
+        function singleRatBytes(n, d) {
+          const buf = new ArrayBuffer(8);
+          const v = new DataView(buf);
+          v.setUint32(0, n, little);
+          v.setUint32(4, d, little);
+          return new Uint8Array(buf);
+        }
+
+        if (!gpsMap.has(0x0001)) gpsMap.set(0x0001, { type: 2, count: 2, payload: new Uint8Array([latRefByte, 0]) });
+        if (!gpsMap.has(0x0002)) gpsMap.set(0x0002, { type: 5, count: 3, payload: ratsToBytes(latRats) });
+        if (!gpsMap.has(0x0003)) gpsMap.set(0x0003, { type: 2, count: 2, payload: new Uint8Array([lonRefByte, 0]) });
+        if (!gpsMap.has(0x0004)) gpsMap.set(0x0004, { type: 5, count: 3, payload: ratsToBytes(lonRats) });
+
+        // Always set/override GPSImgDirectionRef ("T") and GPSImgDirection
+        gpsMap.set(0x0010, { type: 2, count: 2, payload: new Uint8Array([0x54, 0]) });
+        gpsMap.set(0x0011, { type: 5, count: 1, payload: singleRatBytes(dirNum, dirDen) });
+
+        const gpsEntriesList = Array.from(gpsMap.entries())
+          .sort((a, b) => a[0] - b[0])
+          .map(([tag, info]) => ({ tag, ...info }));
+
+        const ifd0List = [];
+        if (existingIfd0) {
+          for (const e of existingIfd0) {
+            if (e.tag !== 0x8769 && e.tag !== 0x8825) {
+              ifd0List.push({ tag: e.tag, type: e.type, count: e.count, payload: e.rawData.slice(0, e.totalBytes) });
+            }
+          }
+        }
+
+        const exifList = [];
+        if (existingExifIfd) {
+          for (const e of existingExifIfd) {
+            exifList.push({ tag: e.tag, type: e.type, count: e.count, payload: e.rawData.slice(0, e.totalBytes) });
+          }
+        }
+
+        // Placeholders for Exif IFD and GPS IFD pointers in IFD0
+        if (exifList.length > 0) {
+          ifd0List.push({ tag: 0x8769, type: 4, count: 1, payload: new Uint8Array(4) });
+        }
+        ifd0List.push({ tag: 0x8825, type: 4, count: 1, payload: new Uint8Array(4) });
+        ifd0List.sort((a, b) => a.tag - b.tag);
+
+        function serializeIfd(entries, startRelOffset) {
+          const headerAndEntriesLen = 2 + entries.length * 12 + 4;
+          let extraCursor = startRelOffset + headerAndEntriesLen;
+          const out = new Uint8Array(headerAndEntriesLen + entries.reduce((sum, e) => sum + (e.payload.length > 4 ? e.payload.length : 0), 0));
+          const dv = new DataView(out.buffer);
+          dv.setUint16(0, entries.length, little);
+
+          let extraOffsetInOut = headerAndEntriesLen;
+          entries.forEach((e, idx) => {
+            const p = 2 + idx * 12;
+            dv.setUint16(p, e.tag, little);
+            dv.setUint16(p + 2, e.type, little);
+            dv.setUint32(p + 4, e.count, little);
+            if (e.payload.length <= 4) {
+              for (let b = 0; b < 4; b++) {
+                out[p + 8 + b] = b < e.payload.length ? e.payload[b] : 0;
+              }
+            } else {
+              dv.setUint32(p + 8, extraCursor, little);
+              out.set(e.payload, extraOffsetInOut);
+              extraOffsetInOut += e.payload.length;
+              extraCursor += e.payload.length;
+            }
+          });
+          dv.setUint32(2 + entries.length * 12, 0, little);
+          return { bytes: out, nextRelOffset: extraCursor };
+        }
+
+        const tiffHeader = new Uint8Array(8);
+        const thv = new DataView(tiffHeader.buffer);
+        thv.setUint16(0, little ? 0x4949 : 0x4d4d, false);
+        thv.setUint16(2, 0x002a, little);
+        thv.setUint32(4, 8, little);
+
+        const ifd0Res = serializeIfd(ifd0List, 8);
+        let exifRes = null;
+        if (exifList.length > 0) {
+          exifRes = serializeIfd(exifList, ifd0Res.nextRelOffset);
+        }
+        const gpsStart = exifRes ? exifRes.nextRelOffset : ifd0Res.nextRelOffset;
+        const gpsRes = serializeIfd(gpsEntriesList, gpsStart);
+
+        // Patch pointer values inside serialized IFD0
+        const ifd0Dv = new DataView(ifd0Res.bytes.buffer);
+        ifd0List.forEach((e, idx) => {
+          const p = 2 + idx * 12;
+          if (e.tag === 0x8769 && exifRes) {
+            ifd0Dv.setUint32(p + 8, ifd0Res.nextRelOffset, little);
+          } else if (e.tag === 0x8825) {
+            ifd0Dv.setUint32(p + 8, gpsStart, little);
+          }
+        });
+
+        const totalTiffLen = tiffHeader.length + ifd0Res.bytes.length + (exifRes ? exifRes.bytes.length : 0) + gpsRes.bytes.length;
+        const app1PayloadLen = 6 + totalTiffLen;
+        const seg = new Uint8Array(4 + app1PayloadLen);
+        const sdv = new DataView(seg.buffer);
+        sdv.setUint16(0, 0xffe1, false);
+        sdv.setUint16(2, app1PayloadLen + 2, false);
+        seg[4] = 0x45; seg[5] = 0x78; seg[6] = 0x69; seg[7] = 0x66; seg[8] = 0x00; seg[9] = 0x00;
+
+        let cursor = 10;
+        seg.set(tiffHeader, cursor); cursor += tiffHeader.length;
+        seg.set(ifd0Res.bytes, cursor); cursor += ifd0Res.bytes.length;
+        if (exifRes) {
+          seg.set(exifRes.bytes, cursor);
+          cursor += exifRes.bytes.length;
+        }
+        seg.set(gpsRes.bytes, cursor);
+
+        return seg;
+      }
+
+      async function injectHeadingIntoJpeg(file, headingDeg, lat, lon) {
+        const buf = await file.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
+          return new Blob([buf], { type: file.type || "image/jpeg" });
+        }
+
+        const view = new DataView(buf);
+        let pos = 2;
+        while (pos + 4 <= bytes.length) {
+          if (bytes[pos] !== 0xff) break;
+          const marker = view.getUint16(pos, false);
+          if (marker === 0xffda) break;
+          const segLen = view.getUint16(pos + 2, false);
+          if (segLen < 2 || pos + 2 + segLen > bytes.length) break;
+
+          if (marker === 0xffe1 && segLen >= 8 &&
+              bytes[pos + 4] === 0x45 && bytes[pos + 5] === 0x78 &&
+              bytes[pos + 6] === 0x69 && bytes[pos + 7] === 0x66 &&
+              bytes[pos + 8] === 0x00 && bytes[pos + 9] === 0x00) {
+            const tiffStart = pos + 10;
+            const tiffEnd = pos + 2 + segLen;
+            if (tiffStart + 8 <= tiffEnd) {
+              const endianMark = view.getUint16(tiffStart, false);
+              const little = endianMark === 0x4949;
+              if (little || endianMark === 0x4d4d) {
+                const ifd0Off = view.getUint32(tiffStart + 4, little);
+                const ifd0Entries = extractRawIfdEntries(view, tiffStart, tiffEnd, ifd0Off, little);
+                const exifPointer = ifd0Entries.find((e) => e.tag === 0x8769);
+                const gpsPointer = ifd0Entries.find((e) => e.tag === 0x8825);
+                const exifOff = exifPointer ? new DataView(exifPointer.rawData.buffer).getUint32(0, little) : null;
+                const gpsOff = gpsPointer ? new DataView(gpsPointer.rawData.buffer).getUint32(0, little) : null;
+                const exifEntries = exifOff ? extractRawIfdEntries(view, tiffStart, tiffEnd, exifOff, little) : [];
+                const gpsEntries = gpsOff ? extractRawIfdEntries(view, tiffStart, tiffEnd, gpsOff, little) : [];
+
+                const rebuiltApp1 = buildExifApp1Segment(headingDeg, lat, lon, ifd0Entries, exifEntries, gpsEntries, little);
+                const before = bytes.subarray(0, pos);
+                const after = bytes.subarray(pos + 2 + segLen);
+                const merged = new Uint8Array(before.length + rebuiltApp1.length + after.length);
+                merged.set(before, 0);
+                merged.set(rebuiltApp1, before.length);
+                merged.set(after, before.length + rebuiltApp1.length);
+                return new Blob([merged], { type: "image/jpeg" });
+              }
+            }
+          }
+          pos += 2 + segLen;
+        }
+
+        // No existing APP1 Exif segment: insert a single complete APP1 Exif segment right after SOI
+        const app1 = buildExifApp1Segment(headingDeg, lat, lon, null, null, null, false);
+        const merged = new Uint8Array(2 + app1.length + (bytes.length - 2));
+        merged[0] = 0xff;
+        merged[1] = 0xd8;
+        merged.set(app1, 2);
+        merged.set(bytes.subarray(2), 2 + app1.length);
+        return new Blob([merged], { type: "image/jpeg" });
       }
 
       async function handleFileSelected(file) {
@@ -1019,7 +1402,7 @@
         }
 
         try {
-          const buf = await file.slice(0, 262144).arrayBuffer();
+          const buf = await file.slice(0, 524288).arrayBuffer();
           const exif = parseExifFromBuffer(buf);
           const notes = [];
           if (exif.lat !== undefined && exif.lon !== undefined) {
@@ -1027,6 +1410,12 @@
             notes.push(`EXIF GPS (${exif.lat.toFixed(5)}, ${exif.lon.toFixed(5)})`);
           } else {
             notes.push("No EXIF GPS found (using map pin)");
+          }
+          if (exif.heading !== undefined) {
+            setHeading(exif.heading);
+            notes.push(`EXIF Heading ${Math.round(exif.heading)}°`);
+          } else {
+            notes.push(`Will embed ${state.heading}° into EXIF on upload`);
           }
           if (exif.isoTime) {
             $("timeInput").value = exif.isoTime;
@@ -1056,8 +1445,33 @@
       });
 
       // =========================================================================
-      // 3. SEMANTIC TAGGING (OSM + WIKIDATA + CUSTOM TAGS)
+      // 3. SEMANTIC TAGGING (OVERPASS OSM + WIKIDATA + CUSTOM TAGS)
       // =========================================================================
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (c) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[c]));
+      }
+
+      async function hydrateWikidataMeta(qid) {
+        if (!/^Q\d+$/.test(qid)) return null;
+        if (state.wdCache[qid]) return state.wdCache[qid];
+        try {
+          const url = `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${encodeURIComponent(qid)}&props=labels|descriptions&languages=en|id&format=json&origin=*`;
+          const res = await fetch(url);
+          if (!res.ok) return null;
+          const data = await res.json();
+          const ent = data.entities?.[qid];
+          if (!ent || ent.missing !== undefined) return null;
+          const label = ent.labels?.en?.value || ent.labels?.id?.value || "";
+          const description = ent.descriptions?.en?.value || ent.descriptions?.id?.value || "";
+          state.wdCache[qid] = { label, description };
+          return state.wdCache[qid];
+        } catch (_) {
+          return null;
+        }
+      }
+
       function renderSemantics() {
         const pills = $("tagPills");
         $("tagCount").textContent = state.semantics.length;
@@ -1072,7 +1486,21 @@
         state.semantics.forEach((tag, idx) => {
           const el = document.createElement("span");
           el.className = "pill";
-          el.innerHTML = `<span>${escapeHtml(tag.key)}=${escapeHtml(tag.value)}</span><button title="Remove">×</button>`;
+
+          let extraHtml = "";
+          if (tag.key.startsWith("wd|") && /^Q\d+$/.test(tag.value)) {
+            const meta = state.wdCache[tag.value];
+            if (meta && meta.label) {
+              const titleAttr = meta.description ? ` title="${escapeHtml(meta.description)}"` : "";
+              extraHtml = ` <span class="pill-sub"${titleAttr}>(${escapeHtml(meta.label)})</span>`;
+            } else if (!meta) {
+              hydrateWikidataMeta(tag.value).then((fetched) => {
+                if (fetched && fetched.label) renderSemantics();
+              });
+            }
+          }
+
+          el.innerHTML = `<span>${escapeHtml(tag.key)}=${escapeHtml(tag.value)}${extraHtml}</span><button title="Remove">×</button>`;
           el.querySelector("button").addEventListener("click", () => {
             state.semantics.splice(idx, 1);
             renderSemantics();
@@ -1092,13 +1520,6 @@
         }
       }
 
-      function escapeHtml(str) {
-        return String(str).replace(/[&<>"']/g, (c) => ({
-          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-        }[c]));
-      }
-
-      // Add OSM object tag -> { key: "osm", value: "node/281399025" }
       $("addOsmBtn").addEventListener("click", () => {
         const type = $("osmType").value;
         const id = $("osmId").value.replace(/\D/g, "");
@@ -1107,19 +1528,31 @@
         $("osmId").value = "";
       });
 
-      // Nearby OSM helper via Overpass API
-      $("overpassBtn").addEventListener("click", async () => {
-        const lat = parseFloat($("latInput").value) || state.lat;
-        const lon = parseFloat($("lonInput").value) || state.lon;
+      function distanceMeters(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const toRad = (d) => (d * Math.PI) / 180;
+        const dLat = toRad(lat2 - lat1);
+        const dLon = toRad(lon2 - lon1);
+        const a =
+          Math.sin(dLat / 2) ** 2 +
+          Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+        return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      }
+
+      $("nearbyOsmBtn").addEventListener("click", async () => {
+        const parsed = parseLatLonString($("latLonInput").value);
+        const lat = parsed ? parsed.lat : state.lat;
+        const lon = parsed ? parsed.lon : state.lon;
         const box = $("osmSuggestions");
-        const btn = $("overpassBtn");
+        const btn = $("nearbyOsmBtn");
 
         btn.disabled = true;
-        btn.textContent = "Searching…";
-        box.innerHTML = `<div class="sug-item">Querying Overpass API within 30m…</div>`;
+        btn.textContent = "Querying Overpass…";
+        box.innerHTML = `<div class="sug-item">Querying Overpass for named nodes/ways within 30m…</div>`;
         box.classList.add("open");
 
-        const query = `[out:json][timeout:10];(node(around:30,${lat},${lon})[~"."~"."];way(around:30,${lat},${lon})[~"."~"."];);out tags center 15;`;
+        const query = `[out:json][timeout:10];(node(around:30,${lat},${lon})["name"];way(around:30,${lat},${lon})["name"];);out tags center 15;`;
+
         try {
           const res = await fetch("https://overpass-api.de/api/interpreter", {
             method: "POST",
@@ -1127,18 +1560,34 @@
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
-          const elements = (data.elements || []).filter((el) => el.tags && Object.keys(el.tags).length > 0);
+
+          const elements = (data.elements || [])
+            .filter((el) => (el.type === "node" || el.type === "way") && el.tags && el.tags.name)
+            .map((el) => {
+              const elLat = el.lat ?? el.center?.lat;
+              const elLon = el.lon ?? el.center?.lon;
+              const dist =
+                Number.isFinite(elLat) && Number.isFinite(elLon)
+                  ? Math.round(distanceMeters(lat, lon, elLat, elLon))
+                  : null;
+              return { ...el, dist };
+            })
+            .sort((a, b) => (a.dist ?? 9999) - (b.dist ?? 9999));
 
           if (elements.length === 0) {
-            box.innerHTML = `<div class="sug-item">No tagged OSM nodes/ways found within 30m.</div>`;
+            box.innerHTML = `<div class="sug-item">No named OSM nodes/ways found within 30m.</div>`;
           } else {
             box.innerHTML = "";
-            elements.slice(0, 12).forEach((el) => {
-              const label = el.tags.name || el.tags.amenity || el.tags.shop || el.tags.highway || el.tags.building || Object.entries(el.tags)[0].join("=");
-              const sub = Object.entries(el.tags).slice(0, 4).map(([k, v]) => `${k}=${v}`).join(", ");
+            elements.forEach((el) => {
+              const name = el.tags.name;
+              const extraTag = Object.entries(el.tags).find(([k]) => k !== "name");
+              const metaParts = [`${el.type}/${el.id}`];
+              if (el.dist !== null) metaParts.push(`${el.dist}m`);
+              if (extraTag) metaParts.push(`${extraTag[0]}=${extraTag[1]}`);
+
               const item = document.createElement("div");
               item.className = "sug-item";
-              item.innerHTML = `<strong>${el.type}/${el.id}</strong> — ${escapeHtml(label)}<small>${escapeHtml(sub)}</small>`;
+              item.innerHTML = `<strong>${escapeHtml(name)}</strong><small>${escapeHtml(metaParts.join(" • "))}</small>`;
               item.addEventListener("click", () => {
                 $("osmType").value = el.type;
                 $("osmId").value = el.id;
@@ -1152,20 +1601,40 @@
           box.innerHTML = `<div class="sug-item">Overpass error: ${escapeHtml(err.message)}</div>`;
         } finally {
           btn.disabled = false;
-          btn.textContent = "🔍 Nearby OSM (30m)";
+          btn.textContent = "⚡ Nearby OSM (30m)";
         }
       });
 
-      // Add Wikidata tag -> { key: "wd|P180", value: "Q125191" }
-      $("addWdBtn").addEventListener("click", () => {
+      $("addWdBtn").addEventListener("click", async () => {
         const prop = $("wdProp").value;
         const qid = $("wdQid").value.trim().toUpperCase();
         if (!/^Q\d+$/.test(qid)) return;
+        await hydrateWikidataMeta(qid);
         addSemanticTag(`wd|${prop}`, qid);
         $("wdQid").value = "";
+        $("wdPreviewHint").textContent = "";
       });
 
-      // Wikidata search autocomplete via wbsearchentities
+      let wdQidTimer = null;
+      $("wdQid").addEventListener("input", () => {
+        clearTimeout(wdQidTimer);
+        const qid = $("wdQid").value.trim().toUpperCase();
+        const hint = $("wdPreviewHint");
+        if (!/^Q\d+$/.test(qid)) {
+          hint.textContent = "";
+          return;
+        }
+        hint.textContent = `Resolving ${qid}…`;
+        wdQidTimer = setTimeout(async () => {
+          const meta = await hydrateWikidataMeta(qid);
+          if (meta && (meta.label || meta.description)) {
+            hint.innerHTML = `<strong style="color:#bae6fd;">${escapeHtml(meta.label || qid)}</strong>${meta.description ? ` — ${escapeHtml(meta.description)}` : ""}`;
+          } else {
+            hint.textContent = `No English/Indonesian label found for ${qid}.`;
+          }
+        }, 250);
+      });
+
       async function searchWikidata() {
         const term = $("wdSearchInput").value.trim();
         const box = $("wdSuggestions");
@@ -1174,7 +1643,7 @@
         box.classList.add("open");
 
         try {
-          const url = `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(term)}&language=en&format=json&origin=*&limit=8`;
+          const url = `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(term)}&language=en&uselang=en&format=json&origin=*&limit=8`;
           const res = await fetch(url);
           const data = await res.json();
           const hits = data.search || [];
@@ -1184,11 +1653,16 @@
           }
           box.innerHTML = "";
           hits.forEach((hit) => {
+            const label = hit.label || hit.display?.label?.value || "(no label)";
+            const desc = hit.description || hit.display?.description?.value || "";
+            state.wdCache[hit.id] = { label, description: desc };
+
             const item = document.createElement("div");
             item.className = "sug-item";
-            item.innerHTML = `<strong>${hit.id}</strong> — ${escapeHtml(hit.label || "")}<small>${escapeHtml(hit.description || "")}</small>`;
+            item.innerHTML = `<strong>${escapeHtml(label)}</strong> <span style="color:#38bdf8; font-family:var(--mono);">(${escapeHtml(hit.id)})</span><small>${escapeHtml(desc || "No description")}</small>`;
             item.addEventListener("click", () => {
               $("wdQid").value = hit.id;
+              $("wdPreviewHint").innerHTML = `<strong style="color:#bae6fd;">${escapeHtml(label)}</strong>${desc ? ` — ${escapeHtml(desc)}` : ""}`;
               addSemanticTag(`wd|${$("wdProp").value}`, hit.id);
               box.classList.remove("open");
             });
@@ -1204,7 +1678,6 @@
         if (e.key === "Enter") { e.preventDefault(); searchWikidata(); }
       });
 
-      // Custom tag
       $("addCustomTagBtn").addEventListener("click", () => {
         addSemanticTag($("customKey").value, $("customVal").value);
         $("customKey").value = "";
@@ -1239,6 +1712,12 @@
         if (!token) return appendLog("✖ Paste your Bearer token in Step 1 first.", "step-err");
         if (!state.file) return appendLog("✖ Select or capture a photo in Step 2 first.", "step-err");
 
+        const parsedCoords = parseLatLonString($("latLonInput").value);
+        if (!parsedCoords) {
+          return appendLog("✖ Invalid coordinates format. Use <code>lat, lon</code> (e.g. <code>-6.323959, 106.985858</code>).", "step-err");
+        }
+        setCoordinates(parsedCoords.lat, parsedCoords.lon, false);
+
         const btn = $("uploadBtn");
         btn.disabled = true;
         btn.textContent = "Uploading…";
@@ -1247,7 +1726,7 @@
 
         try {
           // STEP 1: Create Upload Set
-          const title = $("uploadTitle").value.trim() || `Baba Web ${new Date().toISOString()}`;
+          const title = $("uploadTitle").value.trim() || `Panoramax Web ${new Date().toISOString()}`;
           appendLog(`1/3 Creating upload set on ${baseUrl}…`, "step-run");
 
           const createRes = await fetch(`${baseUrl}/api/upload_sets`, {
@@ -1271,17 +1750,16 @@
           const uploadSetId = uploadSet.id;
           appendLog(`✓ Upload Set created: <code>${uploadSetId}</code>`, "step-ok");
 
-          // STEP 2: Upload Photo + Coordinates + Semantics Blob
-          appendLog(`2/3 Uploading photo &amp; ${state.semantics.length} semantic tag(s)…`, "step-run");
+          // STEP 2: Embed GPSImgDirection & GPS into JPEG EXIF & Upload Photo
+          appendLog(`2/3 Embedding EXIF heading (${state.heading}°) &amp; uploading photo…`, "step-run");
+          const taggedBlob = await injectHeadingIntoJpeg(state.file, state.heading, parsedCoords.lat, parsedCoords.lon);
+
           const fd = new FormData();
-          fd.append("file", state.file, state.file.name || "capture.jpg");
+          fd.append("file", taggedBlob, state.file.name || "capture.jpg");
 
-          const latVal = $("latInput").value.trim();
-          const lonVal = $("lonInput").value.trim();
           const timeVal = $("timeInput").value.trim();
-
-          if (latVal) fd.append("override_latitude", latVal);
-          if (lonVal) fd.append("override_longitude", lonVal);
+          fd.append("override_latitude", String(parsedCoords.lat));
+          fd.append("override_longitude", String(parsedCoords.lon));
           if (timeVal) fd.append("override_capture_time", timeVal);
           fd.append("isBlurred", $("isBlurredCheck").checked ? "true" : "false");
 
@@ -1327,7 +1805,7 @@
           if (picId) {
             appendLog(`→ View Picture: <a href="${baseUrl}/#focus=pic&pic=${picId}" target="_blank" rel="noopener">${baseUrl}/#focus=pic&amp;pic=${picId}</a>`, "step-ok");
           } else if (seqId) {
-            appendLog(`→ View Sequence: <a href="${baseUrl}/#focus=meta&map=17/${latVal}/${lonVal}" target="_blank" rel="noopener">${baseUrl}</a>`, "step-ok");
+            appendLog(`→ View Sequence: <a href="${baseUrl}/#focus=meta&map=17/${parsedCoords.lat}/${parsedCoords.lon}" target="_blank" rel="noopener">${baseUrl}</a>`, "step-ok");
           }
         } catch (err) {
           appendLog(`✖ ${escapeHtml(err.message)}`, "step-err");
@@ -1349,11 +1827,11 @@
         bearerTokenInput.type = bearerTokenInput.type === "password" ? "text" : "password";
       });
 
-      // Restore saved token & coordinates
-      const savedToken = localStorage.getItem("baba_bearer_token");
+      const savedToken = localStorage.getItem("pmx_uploader_bearer_token");
       if (savedToken) bearerTokenInput.value = savedToken;
 
       setCoordinates(state.lat, state.lon, false);
+      setHeading(0);
       renderSemantics();
       loadFederatedInstances().then(() => {
         if (savedToken) connectAndVerify();
