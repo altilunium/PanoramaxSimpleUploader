@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PanoramaxSimpleUploader</title>
+  <link rel="icon" href="https://altilunium.github.io/LocationPad/altilunium.png">
+  <!-- Leaflet CSS for interactive coordinate map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #0b1220;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --radius: 6px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.4;
+      padding: 8px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Header */
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .logo {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 14px;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand span {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .badge.ok {
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #4ade80;
+      background: rgba(34, 197, 94, 0.1);
+    }
+
+    .badge.warn {
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.1);
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 5px;
+    }
+
+    .card-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* Form Controls */
+    label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    input, select {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 5px;
+      padding: 6px 8px;
+      font-size: 12.5px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    input.mono { font-family: var(--mono); font-size: 12px; }
+
+    .row {
+      display: flex;
+      gap: 6px;
+      align-items: stretch;
+    }
+
+    .row > * { flex: 1; min-width: 0; }
+    .row > .shrink { flex: 0 0 auto; }
+
+    button {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 5px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    button.primary {
+      background: var(--accent-dark);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.primary:hover:not(:disabled) { background: #0369a1; }
+
+    button.success {
+      background: #15803d;
+      border-color: #22c55e;
+      color: #fff;
+    }
+    button.success:hover:not(:disabled) { background: #166534; }
+
+    button.danger {
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+
+    button.sm {
+      padding: 4px 7px;
+      font-size: 11px;
+    }
+
+    /* Instance Info Grid */
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px 8px;
+      font-size: 11.5px;
+    }
+
+    .meta-item span {
+      color: var(--muted);
+      font-size: 10.5px;
+      display: block;
+    }
+
+    .meta-item strong {
+      font-weight: 600;
+      word-break: break-word;
+    }
+
+    /* Dropzone & Photo Preview */
+    .dropzone {
+      border: 1.5px dashed var(--border);
+      background: var(--surface-2);
+      border-radius: 6px;
+      padding: 10px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .dropzone:hover, .dropzone.drag {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.06);
+    }
+
+    .preview-box {
+      display: none;
+      gap: 8px;
+      align-items: center;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px;
+    }
+
+    .preview-box.active { display: flex; }
+
+    .preview-box img {
+      width: 68px;
+      height: 68px;
+      object-fit: cover;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .preview-info {
+      font-size: 11.5px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .preview-info .fname {
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Map */
+    #map {
+      width: 100%;
+      height: 170px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      z-index: 1;
+    }
+
+    /* Semantic Pills & Autocomplete */
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      min-height: 22px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #bae6fd;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .pill button {
+      background: none;
+      border: none;
+      color: #fca5a5;
+      padding: 0 2px;
+      font-size: 12px;
+      line-height: 1;
+    }
+
+    .suggestions {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      max-height: 125px;
+      overflow-y: auto;
+      display: none;
+    }
+
+    .suggestions.open { display: block; }
+
+    .sug-item {
+      padding: 5px 8px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      font-size: 11.5px;
+    }
+
+    .sug-item:last-child { border-bottom: none; }
+    .sug-item:hover { background: rgba(56, 189, 248, 0.12); }
+    .sug-item small { color: var(--muted); display: block; font-size: 10.5px; }
+
+    pre.json-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #a5f3fc;
+      overflow-x: auto;
+      max-height: 95px;
+    }
+
+    /* Toggle & Log */
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-row input { width: auto; }
+
+    .log {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 7px 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .log.active { display: flex; }
+    .log .step-ok { color: #4ade80; }
+    .log .step-err { color: #f87171; }
+    .log .step-run { color: #38bdf8; }
+    .log a { color: #38bdf8; text-decoration: underline; word-break: break-all; }
+
+    .hint {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .hint a { color: var(--accent); text-decoration: none; }
+    .hint a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Bar -->
+    <header>
+      <div class="brand">
+        <div class="logo">B</div>
+        <div>
+          <h1>PanoramaxSimpleUploader</h1>
+          <span>Panoramax Capture &amp; Semantic Uploader</span>
+        </div>
+      </div>
+      <div id="connBadge" class="badge">Disconnected</div>
+    </header>
+
+    <!-- STEP 1: INSTANCE & BEARER TOKEN -->
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">1. Instance &amp; Bearer Token</div>
+        <span id="fedCount" class="hint">Loading federation…</span>
+      </div>
+
+      <div>
+        <label for="instanceSelect">Panoramax Federated Instance</label>
+        <div class="row">
+          <select id="instanceSelect"></select>
+          <button id="refreshInstancesBtn" class="shrink sm" title="Reload instances from api.panoramax.xyz">↻</button>
+        </div>
+      </div>
+
+      <div id="customUrlWrap" style="display:none;">
+        <label for="customInstanceUrl">Custom Instance Base URL</label>
+        <div class="row">
+          <input id="customInstanceUrl" type="url" placeholder="https://panoramax.example.org" />
+          <button id="applyCustomUrlBtn" class="shrink sm">Load</button>
+        </div>
+      </div>
+
+      <div class="meta-grid" id="instanceMeta">
+        <div class="meta-item"><span>Instance Name</span><strong id="metaName">—</strong></div>
+        <div class="meta-item"><span>License</span><strong id="metaLicense">—</strong></div>
+        <div class="meta-item"><span>Coverage</span><strong id="metaCoverage">—</strong></div>
+        <div class="meta-item"><span>Uploads Policy</span><strong id="metaPolicy">—</strong></div>
+      </div>
+
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <label for="bearerToken">Bearer Token (JWT / API Token)</label>
+          <span class="hint"><a id="tokenHelpLink" href="https://panoramax.openstreetmap.fr/#/account" target="_blank" rel="noopener">Get token ↗</a></span>
+        </div>
+        <div class="row">
+          <input id="bearerToken" class="mono" type="password" placeholder="Paste token from instance account settings…" autocomplete="off" />
+          <button id="toggleTokenVis" class="shrink sm" title="Show/Hide token">👁</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <button id="connectBtn" class="primary">Connect &amp; Verify</button>
+        <button id="disconnectBtn" class="danger shrink" style="display:none;">Disconnect</button>
+      </div>
+      <div id="authStatus" class="hint"></div>
+    </section>
+
+    <!-- STEP 2: PHOTO & COORDINATES -->
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">2. Photo &amp; Coordinates</div>
+        <button id="gpsBtn" class="sm">📍 Use My GPS</button>
+      </div>
+
+      <div class="row">
+        <button id="cameraBtn" class="sm">📷 Take Photo</button>
+        <button id="galleryBtn" class="sm">🖼️ Choose File</button>
+      </div>
+      <input id="cameraInput" type="file" accept="image/jpeg,image/*" capture="environment" style="display:none;" />
+      <input id="galleryInput" type="file" accept="image/jpeg,image/*" style="display:none;" />
+
+      <div id="dropzone" class="dropzone">
+        <div style="font-weight:600;">Drop a JPEG street-level photo here or tap buttons above</div>
+        <div class="hint">Auto-extracts EXIF GPS coordinates &amp; capture timestamp</div>
+      </div>
+
+      <div id="previewBox" class="preview-box">
+        <img id="previewImg" alt="Preview" />
+        <div class="preview-info">
+          <div class="fname" id="fileName">—</div>
+          <div class="hint" id="fileMeta">—</div>
+          <div class="hint" id="exifStatus" style="color:#38bdf8;"></div>
+        </div>
+      </div>
+
+      <div id="map"></div>
+      <div class="hint">Tip: Click anywhere on the map or drag the pin to set exact camera location.</div>
+
+      <div class="row">
+        <div>
+          <label for="latInput">Latitude (override)</label>
+          <input id="latInput" class="mono" type="number" step="any" placeholder="-6.2981" />
+        </div>
+        <div>
+          <label for="lonInput">Longitude (override)</label>
+          <input id="lonInput" class="mono" type="number" step="any" placeholder="106.9854" />
+        </div>
+      </div>
+
+      <div>
+        <label for="timeInput">Capture Time (ISO-8601 UTC, optional override)</label>
+        <input id="timeInput" class="mono" type="text" placeholder="2026-12-17T10:13:00Z" />
+      </div>
+    </section>
+
+    <!-- STEP 3: SEMANTICS (OSM + WIKIDATA + CUSTOM TAGS) -->
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">3. Semantic Tags (OSM &amp; Wikidata)</div>
+        <button id="clearTagsBtn" class="sm">Clear</button>
+      </div>
+
+      <!-- OpenStreetMap Object Tagging -->
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
+          <label style="margin:0;">OpenStreetMap Object (<code style="color:#38bdf8;">osm</code>)</label>
+          <button id="overpassBtn" class="sm">🔍 Nearby OSM (30m)</button>
+        </div>
+        <div class="row">
+          <select id="osmType" style="max-width:95px;">
+            <option value="node">node</option>
+            <option value="way">way</option>
+            <option value="relation">relation</option>
+          </select>
+          <input id="osmId" class="mono" type="text" inputmode="numeric" placeholder="e.g. 281399025" />
+          <button id="addOsmBtn" class="shrink sm primary">+ OSM</button>
+        </div>
+        <div id="osmSuggestions" class="suggestions" style="margin-top:4px;"></div>
+      </div>
+
+      <!-- Wikidata Item Tagging -->
+      <div>
+        <label>Wikidata Item (<code style="color:#38bdf8;">wd|P*</code>)</label>
+        <div class="row" style="margin-bottom:4px;">
+          <input id="wdSearchInput" type="text" placeholder="Search Wikidata by name (e.g. Monas, Eiffel Tower)…" />
+          <button id="wdSearchBtn" class="shrink sm">Search</button>
+        </div>
+        <div id="wdSuggestions" class="suggestions" style="margin-bottom:4px;"></div>
+        <div class="row">
+          <select id="wdProp" style="max-width:130px;">
+            <option value="P180">P180 (depicts)</option>
+            <option value="P170">P170 (creator)</option>
+            <option value="P186">P186 (material)</option>
+            <option value="P131">P131 (admin area)</option>
+          </select>
+          <input id="wdQid" class="mono" type="text" placeholder="e.g. Q125191" />
+          <button id="addWdBtn" class="shrink sm primary">+ Wikidata</button>
+        </div>
+      </div>
+
+      <!-- Custom Key=Value Tag -->
+      <div>
+        <label>Custom Semantic Tag (<code style="color:#38bdf8;">key=value</code>)</label>
+        <div class="row">
+          <input id="customKey" class="mono" type="text" placeholder="e.g. osm|amenity" />
+          <input id="customVal" class="mono" type="text" placeholder="e.g. bench" />
+          <button id="addCustomTagBtn" class="shrink sm">+ Tag</button>
+        </div>
+      </div>
+
+      <div>
+        <label>Attached Semantics (<span id="tagCount">0</span>)</label>
+        <div id="tagPills" class="pills">
+          <span class="hint">No semantic tags added yet.</span>
+        </div>
+      </div>
+
+      <details>
+        <summary class="hint" style="cursor:pointer;">Inspect JSON <code>semantics</code> payload</summary>
+        <pre id="semanticsJson" class="json-box" style="margin-top:4px;">[]</pre>
+      </details>
+    </section>
+
+    <!-- STEP 4: UPLOAD -->
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">4. Upload to Panoramax</div>
+      </div>
+
+      <div>
+        <label for="uploadTitle">Upload Set / Sequence Title</label>
+        <input id="uploadTitle" type="text" placeholder="Baba Web Capture" />
+      </div>
+
+      <label class="checkbox-row">
+        <input id="isBlurredCheck" type="checkbox" />
+        <span>Already blurred (<code>isBlurred=true</code>) — skip server face/plate blurring</span>
+      </label>
+
+      <button id="uploadBtn" class="success" style="padding:9px; font-size:13px;">⬆ Upload Photo to Instance</button>
+
+      <div id="uploadLog" class="log"></div>
+    </section>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    (() => {
+      // =========================================================================
+      // STATE & FALLBACK INSTANCES
+      // =========================================================================
+      const FALLBACK_INSTANCES = [
+        {
+          name: "Panoramax OSM France",
+          url: "https://panoramax.openstreetmap.fr",
+          geographic_coverage: "Worldwide (OSM contributors)",
+          contributions: "Open to all OSM accounts",
+          license: "CC-BY-SA-4.0"
+        },
+        {
+          name: "Panoramax IGN France",
+          url: "https://panoramax.ign.fr",
+          geographic_coverage: "France & Territories",
+          contributions: "Open / Institutional",
+          license: "LO-2.0"
+        },
+        {
+          name: "Panoramax Taiwan (OSM.tw)",
+          url: "https://panoramax.osm.tw",
+          geographic_coverage: "Taiwan & Worldwide",
+          contributions: "Open to OSM accounts",
+          license: "CC-BY-SA-4.0"
+        },
+        {
+          name: "Panoramax MapComplete",
+          url: "https://panoramax.mapcomplete.org",
+          geographic_coverage: "Worldwide",
+          contributions: "Open to OSM accounts",
+          license: "CC-BY-SA-4.0"
+        }
+      ];
+
+      const state = {
+        instances: [],
+        selectedUrl: "",
+        token: "",
+        connectedUser: null,
+        file: null,
+        semantics: [], // Array of { key, value }
+        lat: -6.2981,
+        lon: 106.9854
+      };
+
+      // =========================================================================
+      // DOM REFERENCES
+      // =========================================================================
+      const $ = (id) => document.getElementById(id);
+      const instanceSelect = $("instanceSelect");
+      const customUrlWrap = $("customUrlWrap");
+      const customInstanceUrl = $("customInstanceUrl");
+      const bearerTokenInput = $("bearerToken");
+      const connBadge = $("connBadge");
+      const authStatus = $("authStatus");
+
+      // =========================================================================
+      // 1. FEDERATION & INSTANCE CONFIGURATION
+      // =========================================================================
+      function normalizeUrl(url) {
+        return (url || "").trim().replace(/\/+$/, "");
+      }
+
+      async function loadFederatedInstances() {
+        $("fedCount").textContent = "Querying api.panoramax.xyz…";
+        let list = [];
+        try {
+          const res = await fetch("https://api.panoramax.xyz/api/instances", {
+            headers: { Accept: "application/json" }
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          // Handle both { instances: [...] } and raw array [...] responses
+          const raw = Array.isArray(data) ? data : (data.instances || data.items || []);
+          list = raw
+            .filter((item) => item && (item.url || item.href))
+            .map((item) => ({
+              name: item.name || item.title || new URL(item.url || item.href).hostname,
+              url: normalizeUrl(item.url || item.href),
+              geographic_coverage: item.geographic_coverage || item.coverage || "See instance config",
+              contributions: item.contributions || item.policy || "Check instance",
+              license: item.license || "Open License"
+            }));
+          $("fedCount").textContent = `${list.length} federated instances`;
+        } catch (err) {
+          list = [...FALLBACK_INSTANCES];
+          $("fedCount").textContent = `Offline/CORS fallback (${list.length} presets)`;
+        }
+
+        state.instances = list;
+        populateInstanceDropdown();
+      }
+
+      function populateInstanceDropdown() {
+        const savedUrl = localStorage.getItem("baba_instance_url");
+        instanceSelect.innerHTML = "";
+
+        state.instances.forEach((inst) => {
+          const opt = document.createElement("option");
+          opt.value = inst.url;
+          opt.textContent = `${inst.name} (${inst.url.replace(/^https?:\/\//, "")})`;
+          instanceSelect.appendChild(opt);
+        });
+
+        const customOpt = document.createElement("option");
+        customOpt.value = "__custom__";
+        customOpt.textContent = "➕ Custom Panoramax Instance URL…";
+        instanceSelect.appendChild(customOpt);
+
+        if (savedUrl) {
+          const exists = state.instances.some((i) => i.url === savedUrl);
+          if (exists) {
+            instanceSelect.value = savedUrl;
+          } else {
+            instanceSelect.value = "__custom__";
+            customUrlWrap.style.display = "block";
+            customInstanceUrl.value = savedUrl;
+          }
+        }
+        onInstanceChange();
+      }
+
+      async function onInstanceChange() {
+        const val = instanceSelect.value;
+        if (val === "__custom__") {
+          customUrlWrap.style.display = "block";
+          state.selectedUrl = normalizeUrl(customInstanceUrl.value);
+        } else {
+          customUrlWrap.style.display = "none";
+          state.selectedUrl = normalizeUrl(val);
+        }
+
+        if (!state.selectedUrl) return;
+        $("tokenHelpLink").href = `${state.selectedUrl}/#/account`;
+
+        // Pre-fill from federation directory metadata if available
+        const known = state.instances.find((i) => i.url === state.selectedUrl);
+        $("metaName").textContent = known ? known.name : state.selectedUrl;
+        $("metaLicense").textContent = known ? known.license : "Loading…";
+        $("metaCoverage").textContent = known ? known.geographic_coverage : "Loading…";
+        $("metaPolicy").textContent = known ? known.contributions : "Loading…";
+
+        // Fetch live /api/configuration from the chosen Panoramax instance
+        try {
+          const res = await fetch(`${state.selectedUrl}/api/configuration`, {
+            headers: { Accept: "application/json" }
+          });
+          if (res.ok) {
+            const cfg = await res.json();
+            if (cfg.name) $("metaName").textContent = cfg.name;
+            if (cfg.license && (cfg.license.id || cfg.license.name)) {
+              $("metaLicense").textContent = cfg.license.id || cfg.license.name;
+            }
+            if (cfg.geographic_coverage) {
+              $("metaCoverage").textContent = Array.isArray(cfg.geographic_coverage)
+                ? cfg.geographic_coverage.join(", ")
+                : String(cfg.geographic_coverage);
+            }
+            if (cfg.auth && cfg.auth.enabled !== undefined) {
+              $("metaPolicy").textContent = cfg.auth.enabled ? "Authenticated uploads" : "Open uploads";
+            }
+          }
+        } catch (_) {
+          // Keep federation metadata if /api/configuration is restricted
+        }
+      }
+
+      async function connectAndVerify() {
+        const url = state.selectedUrl;
+        const token = bearerTokenInput.value.trim();
+        if (!url) {
+          authStatus.textContent = "Please choose or enter a valid instance URL.";
+          return;
+        }
+        if (!token) {
+          authStatus.textContent = "Please paste your Bearer token first.";
+          return;
+        }
+
+        const btn = $("connectBtn");
+        btn.disabled = true;
+        btn.textContent = "Verifying…";
+        authStatus.textContent = `Testing GET ${url}/api/users/me…`;
+
+        try {
+          const res = await fetch(`${url}/api/users/me`, {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Accept: "application/json"
+            }
+          });
+          if (!res.ok) {
+            throw new Error(`Authentication failed (HTTP ${res.status})`);
+          }
+          const user = await res.json();
+          state.token = token;
+          state.connectedUser = user;
+
+          localStorage.setItem("baba_instance_url", url);
+          localStorage.setItem("baba_bearer_token", token);
+
+          const displayName = user.name || user.username || user.id || "Authenticated User";
+          connBadge.textContent = `✓ ${displayName}`;
+          connBadge.className = "badge ok";
+          authStatus.textContent = `Connected to ${url} as ${displayName}.`;
+          $("disconnectBtn").style.display = "inline-flex";
+        } catch (err) {
+          state.connectedUser = null;
+          connBadge.textContent = "Auth Error";
+          connBadge.className = "badge warn";
+          authStatus.textContent = `Error: ${err.message}. Check that your token is valid and CORS is allowed.`;
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Connect & Verify";
+        }
+      }
+
+      function disconnect() {
+        state.token = "";
+        state.connectedUser = null;
+        bearerTokenInput.value = "";
+        localStorage.removeItem("baba_bearer_token");
+        connBadge.textContent = "Disconnected";
+        connBadge.className = "badge";
+        authStatus.textContent = "Token cleared from browser storage.";
+        $("disconnectBtn").style.display = "none";
+      }
+
+      // =========================================================================
+      // 2. LEAFLET MAP & MINIMAL VANILLA EXIF GPS/DATETIME PARSER
+      // =========================================================================
+      const map = L.map("map", { zoomControl: true }).setView([state.lat, state.lon], 14);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap"
+      }).addTo(map);
+
+      const marker = L.marker([state.lat, state.lon], { draggable: true }).addTo(map);
+
+      function setCoordinates(lat, lon, pan = true) {
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+        state.lat = Number(lat.toFixed(6));
+        state.lon = Number(lon.toFixed(6));
+        $("latInput").value = state.lat;
+        $("lonInput").value = state.lon;
+        marker.setLatLng([state.lat, state.lon]);
+        if (pan) map.setView([state.lat, state.lon], Math.max(map.getZoom(), 16));
+      }
+
+      map.on("click", (e) => setCoordinates(e.latlng.lat, e.latlng.lng, false));
+      marker.on("dragend", () => {
+        const pos = marker.getLatLng();
+        setCoordinates(pos.lat, pos.lng, false);
+      });
+
+      $("latInput").addEventListener("change", () => {
+        setCoordinates(parseFloat($("latInput").value), parseFloat($("lonInput").value), true);
+      });
+      $("lonInput").addEventListener("change", () => {
+        setCoordinates(parseFloat($("latInput").value), parseFloat($("lonInput").value), true);
+      });
+
+      $("gpsBtn").addEventListener("click", () => {
+        if (!navigator.geolocation) {
+          $("exifStatus").textContent = "Geolocation not supported by browser.";
+          return;
+        }
+        $("gpsBtn").textContent = "Locating…";
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            setCoordinates(pos.coords.latitude, pos.coords.longitude, true);
+            $("gpsBtn").textContent = "📍 Use My GPS";
+            $("exifStatus").textContent = `GPS locked (±${Math.round(pos.coords.accuracy)}m)`;
+          },
+          (err) => {
+            $("gpsBtn").textContent = "📍 Use My GPS";
+            $("exifStatus").textContent = `GPS error: ${err.message}`;
+          },
+          { enableHighAccuracy: true, timeout: 10000 }
+        );
+      });
+
+      // Zero-dependency EXIF parser for JPEG APP1 (GPS Lat/Lon & DateTimeOriginal)
+      function parseExifFromBuffer(buffer) {
+        const view = new DataView(buffer);
+        if (view.byteLength < 12 || view.getUint16(0) !== 0xffd8) return {};
+        let offset = 2;
+        while (offset + 4 < view.byteLength) {
+          const marker = view.getUint16(offset);
+          offset += 2;
+          if (marker === 0xffe1) {
+            const len = view.getUint16(offset);
+            // Check "Exif\0\0"
+            if (view.getUint32(offset + 2) === 0x45786966 && view.getUint16(offset + 6) === 0x0000) {
+              return readTiffExif(view, offset + 8);
+            }
+            offset += len;
+          } else if ((marker & 0xff00) !== 0xff00) {
+            break;
+          } else {
+            offset += view.getUint16(offset);
+          }
+        }
+        return {};
+      }
+
+      function readTiffExif(view, tiffStart) {
+        const little = view.getUint16(tiffStart) === 0x4949;
+        const u16 = (o) => view.getUint16(tiffStart + o, little);
+        const u32 = (o) => view.getUint32(tiffStart + o, little);
+        const getStr = (o, len) => {
+          let s = "";
+          for (let i = 0; i < len; i++) {
+            const c = view.getUint8(tiffStart + o + i);
+            if (c === 0) break;
+            s += String.fromCharCode(c);
+          }
+          return s;
+        };
+        const getRationals = (o, count) => {
+          const arr = [];
+          for (let i = 0; i < count; i++) {
+            const num = u32(o + i * 8);
+            const den = u32(o + i * 8 + 4) || 1;
+            arr.push(num / den);
+          }
+          return arr;
+        };
+
+        const result = {};
+        let gpsIfdOffset = null;
+        let exifIfdOffset = null;
+
+        function parseIfd(ifdOffset) {
+          if (!ifdOffset || tiffStart + ifdOffset + 2 > view.byteLength) return;
+          const entries = u16(ifdOffset);
+          for (let i = 0; i < entries; i++) {
+            const entry = ifdOffset + 2 + i * 12;
+            if (tiffStart + entry + 12 > view.byteLength) break;
+            const tag = u16(entry);
+            const count = u32(entry + 4);
+            const valOffset = u32(entry + 8);
+
+            if (tag === 0x8769) exifIfdOffset = valOffset;
+            if (tag === 0x8825) gpsIfdOffset = valOffset;
+            if (tag === 0x0132 && !result.dateTime) result.dateTime = getStr(valOffset, count);
+          }
+        }
+
+        parseIfd(u32(4));
+
+        if (exifIfdOffset) {
+          const entries = u16(exifIfdOffset);
+          for (let i = 0; i < entries; i++) {
+            const entry = exifIfdOffset + 2 + i * 12;
+            const tag = u16(entry);
+            const count = u32(entry + 4);
+            const valOffset = u32(entry + 8);
+            if (tag === 0x9003) result.dateTime = getStr(valOffset, count);
+          }
+        }
+
+        if (gpsIfdOffset) {
+          const entries = u16(gpsIfdOffset);
+          let latRef = "N", lonRef = "E", latDms = null, lonDms = null;
+          for (let i = 0; i < entries; i++) {
+            const entry = gpsIfdOffset + 2 + i * 12;
+            const tag = u16(entry);
+            const valOffset = u32(entry + 8);
+            if (tag === 0x0001) latRef = String.fromCharCode(view.getUint8(tiffStart + entry + 8));
+            if (tag === 0x0002) latDms = getRationals(valOffset, 3);
+            if (tag === 0x0003) lonRef = String.fromCharCode(view.getUint8(tiffStart + entry + 8));
+            if (tag === 0x0004) lonDms = getRationals(valOffset, 3);
+          }
+          if (latDms && lonDms) {
+            let lat = latDms[0] + latDms[1] / 60 + latDms[2] / 3600;
+            let lon = lonDms[0] + lonDms[1] / 60 + lonDms[2] / 3600;
+            if (latRef === "S") lat = -lat;
+            if (lonRef === "W") lon = -lon;
+            if (Number.isFinite(lat) && Number.isFinite(lon)) {
+              result.lat = lat;
+              result.lon = lon;
+            }
+          }
+        }
+
+        if (result.dateTime) {
+          // Convert "YYYY:MM:DD HH:MM:SS" -> "YYYY-MM-DDTHH:MM:SSZ"
+          const m = result.dateTime.match(/^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
+          if (m) result.isoTime = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z`;
+        }
+        return result;
+      }
+
+      async function handleFileSelected(file) {
+        if (!file) return;
+        state.file = file;
+
+        $("previewBox").classList.add("active");
+        $("previewImg").src = URL.createObjectURL(file);
+        $("fileName").textContent = file.name;
+        $("fileMeta").textContent = `${(file.size / 1024).toFixed(1)} KB • ${file.type || "image/jpeg"}`;
+
+        if (!$("uploadTitle").value) {
+          const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
+          $("uploadTitle").value = `Baba Web — ${stamp} UTC`;
+        }
+
+        try {
+          const buf = await file.slice(0, 262144).arrayBuffer();
+          const exif = parseExifFromBuffer(buf);
+          const notes = [];
+          if (exif.lat !== undefined && exif.lon !== undefined) {
+            setCoordinates(exif.lat, exif.lon, true);
+            notes.push(`EXIF GPS (${exif.lat.toFixed(5)}, ${exif.lon.toFixed(5)})`);
+          } else {
+            notes.push("No EXIF GPS found (using map pin)");
+          }
+          if (exif.isoTime) {
+            $("timeInput").value = exif.isoTime;
+            notes.push(`EXIF Time (${exif.isoTime})`);
+          } else if (!$("timeInput").value) {
+            $("timeInput").value = new Date(file.lastModified || Date.now()).toISOString().replace(/\.\d{3}Z$/, "Z");
+          }
+          $("exifStatus").textContent = notes.join(" • ");
+        } catch (_) {
+          $("exifStatus").textContent = "Could not read EXIF metadata.";
+        }
+      }
+
+      $("cameraBtn").addEventListener("click", () => $("cameraInput").click());
+      $("galleryBtn").addEventListener("click", () => $("galleryInput").click());
+      $("cameraInput").addEventListener("change", (e) => handleFileSelected(e.target.files[0]));
+      $("galleryInput").addEventListener("change", (e) => handleFileSelected(e.target.files[0]));
+
+      const dropzone = $("dropzone");
+      dropzone.addEventListener("click", () => $("galleryInput").click());
+      dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("drag"); });
+      dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag"));
+      dropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("drag");
+        if (e.dataTransfer.files[0]) handleFileSelected(e.dataTransfer.files[0]);
+      });
+
+      // =========================================================================
+      // 3. SEMANTIC TAGGING (OSM + WIKIDATA + CUSTOM TAGS)
+      // =========================================================================
+      function renderSemantics() {
+        const pills = $("tagPills");
+        $("tagCount").textContent = state.semantics.length;
+        $("semanticsJson").textContent = JSON.stringify(state.semantics, null, 2);
+
+        if (state.semantics.length === 0) {
+          pills.innerHTML = `<span class="hint">No semantic tags added yet.</span>`;
+          return;
+        }
+
+        pills.innerHTML = "";
+        state.semantics.forEach((tag, idx) => {
+          const el = document.createElement("span");
+          el.className = "pill";
+          el.innerHTML = `<span>${escapeHtml(tag.key)}=${escapeHtml(tag.value)}</span><button title="Remove">×</button>`;
+          el.querySelector("button").addEventListener("click", () => {
+            state.semantics.splice(idx, 1);
+            renderSemantics();
+          });
+          pills.appendChild(el);
+        });
+      }
+
+      function addSemanticTag(key, value) {
+        key = (key || "").trim();
+        value = (value || "").trim();
+        if (!key || !value) return;
+        const exists = state.semantics.some((t) => t.key === key && t.value === value);
+        if (!exists) {
+          state.semantics.push({ key, value });
+          renderSemantics();
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (c) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[c]));
+      }
+
+      // Add OSM object tag -> { key: "osm", value: "node/281399025" }
+      $("addOsmBtn").addEventListener("click", () => {
+        const type = $("osmType").value;
+        const id = $("osmId").value.replace(/\D/g, "");
+        if (!id) return;
+        addSemanticTag("osm", `${type}/${id}`);
+        $("osmId").value = "";
+      });
+
+      // Nearby OSM helper via Overpass API
+      $("overpassBtn").addEventListener("click", async () => {
+        const lat = parseFloat($("latInput").value) || state.lat;
+        const lon = parseFloat($("lonInput").value) || state.lon;
+        const box = $("osmSuggestions");
+        const btn = $("overpassBtn");
+
+        btn.disabled = true;
+        btn.textContent = "Searching…";
+        box.innerHTML = `<div class="sug-item">Querying Overpass API within 30m…</div>`;
+        box.classList.add("open");
+
+        const query = `[out:json][timeout:10];(node(around:30,${lat},${lon})[~"."~"."];way(around:30,${lat},${lon})[~"."~"."];);out tags center 15;`;
+        try {
+          const res = await fetch("https://overpass-api.de/api/interpreter", {
+            method: "POST",
+            body: "data=" + encodeURIComponent(query)
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const elements = (data.elements || []).filter((el) => el.tags && Object.keys(el.tags).length > 0);
+
+          if (elements.length === 0) {
+            box.innerHTML = `<div class="sug-item">No tagged OSM nodes/ways found within 30m.</div>`;
+          } else {
+            box.innerHTML = "";
+            elements.slice(0, 12).forEach((el) => {
+              const label = el.tags.name || el.tags.amenity || el.tags.shop || el.tags.highway || el.tags.building || Object.entries(el.tags)[0].join("=");
+              const sub = Object.entries(el.tags).slice(0, 4).map(([k, v]) => `${k}=${v}`).join(", ");
+              const item = document.createElement("div");
+              item.className = "sug-item";
+              item.innerHTML = `<strong>${el.type}/${el.id}</strong> — ${escapeHtml(label)}<small>${escapeHtml(sub)}</small>`;
+              item.addEventListener("click", () => {
+                $("osmType").value = el.type;
+                $("osmId").value = el.id;
+                addSemanticTag("osm", `${el.type}/${el.id}`);
+                box.classList.remove("open");
+              });
+              box.appendChild(item);
+            });
+          }
+        } catch (err) {
+          box.innerHTML = `<div class="sug-item">Overpass error: ${escapeHtml(err.message)}</div>`;
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "🔍 Nearby OSM (30m)";
+        }
+      });
+
+      // Add Wikidata tag -> { key: "wd|P180", value: "Q125191" }
+      $("addWdBtn").addEventListener("click", () => {
+        const prop = $("wdProp").value;
+        const qid = $("wdQid").value.trim().toUpperCase();
+        if (!/^Q\d+$/.test(qid)) return;
+        addSemanticTag(`wd|${prop}`, qid);
+        $("wdQid").value = "";
+      });
+
+      // Wikidata search autocomplete via wbsearchentities
+      async function searchWikidata() {
+        const term = $("wdSearchInput").value.trim();
+        const box = $("wdSuggestions");
+        if (!term) return;
+        box.innerHTML = `<div class="sug-item">Searching Wikidata…</div>`;
+        box.classList.add("open");
+
+        try {
+          const url = `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(term)}&language=en&format=json&origin=*&limit=8`;
+          const res = await fetch(url);
+          const data = await res.json();
+          const hits = data.search || [];
+          if (!hits.length) {
+            box.innerHTML = `<div class="sug-item">No Wikidata items found.</div>`;
+            return;
+          }
+          box.innerHTML = "";
+          hits.forEach((hit) => {
+            const item = document.createElement("div");
+            item.className = "sug-item";
+            item.innerHTML = `<strong>${hit.id}</strong> — ${escapeHtml(hit.label || "")}<small>${escapeHtml(hit.description || "")}</small>`;
+            item.addEventListener("click", () => {
+              $("wdQid").value = hit.id;
+              addSemanticTag(`wd|${$("wdProp").value}`, hit.id);
+              box.classList.remove("open");
+            });
+            box.appendChild(item);
+          });
+        } catch (err) {
+          box.innerHTML = `<div class="sug-item">Wikidata error: ${escapeHtml(err.message)}</div>`;
+        }
+      }
+
+      $("wdSearchBtn").addEventListener("click", searchWikidata);
+      $("wdSearchInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); searchWikidata(); }
+      });
+
+      // Custom tag
+      $("addCustomTagBtn").addEventListener("click", () => {
+        addSemanticTag($("customKey").value, $("customVal").value);
+        $("customKey").value = "";
+        $("customVal").value = "";
+      });
+
+      $("clearTagsBtn").addEventListener("click", () => {
+        state.semantics = [];
+        renderSemantics();
+      });
+
+      // =========================================================================
+      // 4. PANORAMAX 3-STEP UPLOAD SET WORKFLOW
+      // =========================================================================
+      function appendLog(html, cls = "step-run") {
+        const log = $("uploadLog");
+        log.classList.add("active");
+        const line = document.createElement("div");
+        line.className = cls;
+        line.innerHTML = html;
+        log.appendChild(line);
+      }
+
+      $("uploadBtn").addEventListener("click", async () => {
+        const log = $("uploadLog");
+        log.innerHTML = "";
+
+        const baseUrl = state.selectedUrl;
+        const token = bearerTokenInput.value.trim();
+
+        if (!baseUrl) return appendLog("✖ Select a Panoramax instance first.", "step-err");
+        if (!token) return appendLog("✖ Paste your Bearer token in Step 1 first.", "step-err");
+        if (!state.file) return appendLog("✖ Select or capture a photo in Step 2 first.", "step-err");
+
+        const btn = $("uploadBtn");
+        btn.disabled = true;
+        btn.textContent = "Uploading…";
+
+        const authHeaders = { Authorization: `Bearer ${token}` };
+
+        try {
+          // STEP 1: Create Upload Set
+          const title = $("uploadTitle").value.trim() || `Baba Web ${new Date().toISOString()}`;
+          appendLog(`1/3 Creating upload set on ${baseUrl}…`, "step-run");
+
+          const createRes = await fetch(`${baseUrl}/api/upload_sets`, {
+            method: "POST",
+            headers: {
+              ...authHeaders,
+              "Content-Type": "application/json",
+              Accept: "application/json"
+            },
+            body: JSON.stringify({
+              title,
+              estimated_nb_files: 1
+            })
+          });
+
+          if (!createRes.ok) {
+            const errTxt = await createRes.text();
+            throw new Error(`Step 1 failed (HTTP ${createRes.status}): ${errTxt.slice(0, 140)}`);
+          }
+          const uploadSet = await createRes.json();
+          const uploadSetId = uploadSet.id;
+          appendLog(`✓ Upload Set created: <code>${uploadSetId}</code>`, "step-ok");
+
+          // STEP 2: Upload Photo + Coordinates + Semantics Blob
+          appendLog(`2/3 Uploading photo &amp; ${state.semantics.length} semantic tag(s)…`, "step-run");
+          const fd = new FormData();
+          fd.append("file", state.file, state.file.name || "capture.jpg");
+
+          const latVal = $("latInput").value.trim();
+          const lonVal = $("lonInput").value.trim();
+          const timeVal = $("timeInput").value.trim();
+
+          if (latVal) fd.append("override_latitude", latVal);
+          if (lonVal) fd.append("override_longitude", lonVal);
+          if (timeVal) fd.append("override_capture_time", timeVal);
+          fd.append("isBlurred", $("isBlurredCheck").checked ? "true" : "false");
+
+          if (state.semantics.length > 0) {
+            const semBlob = new Blob([JSON.stringify(state.semantics)], {
+              type: "application/json"
+            });
+            fd.append("semantics", semBlob, "semantics.json");
+          }
+
+          const fileRes = await fetch(`${baseUrl}/api/upload_sets/${encodeURIComponent(uploadSetId)}/files`, {
+            method: "POST",
+            headers: authHeaders,
+            body: fd
+          });
+
+          if (!fileRes.ok) {
+            const errTxt = await fileRes.text();
+            throw new Error(`Step 2 failed (HTTP ${fileRes.status}): ${errTxt.slice(0, 160)}`);
+          }
+          const fileData = await fileRes.json();
+          const picId = fileData.picture_id || fileData.id || "";
+          appendLog(`✓ Photo uploaded${picId ? ` (Picture UUID: <code>${picId}</code>)` : ""}`, "step-ok");
+
+          // STEP 3: Complete Upload Set
+          appendLog(`3/3 Finalizing upload set…`, "step-run");
+          const completeRes = await fetch(`${baseUrl}/api/upload_sets/${encodeURIComponent(uploadSetId)}/complete`, {
+            method: "POST",
+            headers: {
+              ...authHeaders,
+              Accept: "application/json"
+            }
+          });
+
+          if (!completeRes.ok) {
+            const errTxt = await completeRes.text();
+            throw new Error(`Step 3 failed (HTTP ${completeRes.status}): ${errTxt.slice(0, 140)}`);
+          }
+          const completedData = await completeRes.json();
+          const seqId = completedData.associated_collections?.[0]?.id || "";
+
+          appendLog(`🎉 Upload complete! Your sequence is processing on the server.`, "step-ok");
+          if (picId) {
+            appendLog(`→ View Picture: <a href="${baseUrl}/#focus=pic&pic=${picId}" target="_blank" rel="noopener">${baseUrl}/#focus=pic&amp;pic=${picId}</a>`, "step-ok");
+          } else if (seqId) {
+            appendLog(`→ View Sequence: <a href="${baseUrl}/#focus=meta&map=17/${latVal}/${lonVal}" target="_blank" rel="noopener">${baseUrl}</a>`, "step-ok");
+          }
+        } catch (err) {
+          appendLog(`✖ ${escapeHtml(err.message)}`, "step-err");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "⬆ Upload Photo to Instance";
+        }
+      });
+
+      // =========================================================================
+      // INITIALIZATION & EVENT WIRING
+      // =========================================================================
+      instanceSelect.addEventListener("change", onInstanceChange);
+      $("applyCustomUrlBtn").addEventListener("click", onInstanceChange);
+      $("refreshInstancesBtn").addEventListener("click", loadFederatedInstances);
+      $("connectBtn").addEventListener("click", connectAndVerify);
+      $("disconnectBtn").addEventListener("click", disconnect);
+      $("toggleTokenVis").addEventListener("click", () => {
+        bearerTokenInput.type = bearerTokenInput.type === "password" ? "text" : "password";
+      });
+
+      // Restore saved token & coordinates
+      const savedToken = localStorage.getItem("baba_bearer_token");
+      if (savedToken) bearerTokenInput.value = savedToken;
+
+      setCoordinates(state.lat, state.lon, false);
+      renderSemantics();
+      loadFederatedInstances().then(() => {
+        if (savedToken) connectAndVerify();
+      });
+    })();
+  </script>
+</body>
+</html>
